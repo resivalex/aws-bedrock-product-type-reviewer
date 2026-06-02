@@ -57,3 +57,27 @@ A static JSON file bundled with the Lambda:
   "examples": ["round LED wall-ceiling lamp", "bathroom wall-ceiling lamp"]
 }
 ```
+
+## Deploy
+
+Prerequisites: AWS CLI configured, SAM CLI installed, Bedrock model access enabled in your account.
+
+```bash
+sam build && sam deploy
+```
+
+Default parameters are in `samconfig.toml`. To override the Anthropic Claude model:
+
+```bash
+sam deploy --parameter-overrides BedrockModelId=anthropic.claude-3-haiku-20240307-v1:0
+```
+
+The stack creates a Lambda Function URL (auth: `AWS_IAM`), a CloudWatch Log Group (30-day retention), and two CloudWatch Alarms (errors and duration).
+
+## Local Tests
+
+```bash
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements-dev.txt
+.venv/bin/python -m pytest -q
+```

@@ -1,0 +1,62 @@
+[
+  {
+    "type_id": "wall_ceiling_lamp",
+    "name": "wall-ceiling lamp",
+    "contract_axes": ["mount type", "IP rating", "light source type"],
+    "examples": ["round LED wall-ceiling lamp", "bathroom wall-ceiling lamp"]
+  },
+  {
+    "type_id": "pendant_lamp",
+    "name": "pendant lamp",
+    "contract_axes": ["suspension type", "shade material", "light source type"],
+    "examples": ["single pendant lamp", "industrial pendant lamp"]
+  },
+  {
+    "type_id": "floor_lamp",
+    "name": "floor lamp",
+    "contract_axes": ["head count", "dimmable", "light source type"],
+    "examples": ["arc floor lamp", "tripod floor lamp"]
+  },
+  {
+    "type_id": "table_lamp",
+    "name": "table lamp",
+    "contract_axes": ["base material", "shade material", "light source type"],
+    "examples": ["bedside table lamp", "desk table lamp"]
+  },
+  {
+    "type_id": "led_strip",
+    "name": "LED strip",
+    "contract_axes": ["IP rating", "colour temperature", "length"],
+    "examples": ["RGB LED strip 5m", "warm white LED strip"]
+  },
+  {
+    "type_id": "spotlight",
+    "name": "spotlight",
+    "contract_axes": ["mount type", "beam angle", "light source type"],
+    "examples": ["ceiling track spotlight", "GU10 recessed spotlight"]
+  },
+  {
+    "type_id": "downlight",
+    "name": "downlight",
+    "contract_axes": ["cutout diameter", "dimmable", "light source type"],
+    "examples": ["recessed LED downlight", "surface-mounted downlight"]
+  },
+  {
+    "type_id": "outdoor_wall_lamp",
+    "name": "outdoor wall lamp",
+    "contract_axes": ["IP rating", "sensor type", "light source type"],
+    "examples": ["motion-sensor outdoor wall lamp", "IP65 outdoor wall lamp"]
+  },
+  {
+    "type_id": "chandelier",
+    "name": "chandelier",
+    "contract_axes": ["arm count", "shade material", "light source type"],
+    "examples": ["6-arm crystal chandelier", "rustic wooden chandelier"]
+  },
+  {
+    "type_id": "night_light",
+    "name": "night light",
+    "contract_axes": ["power source", "sensor type", "colour"],
+    "examples": ["plug-in LED night light", "motion-sensor night light"]
+  }
+]

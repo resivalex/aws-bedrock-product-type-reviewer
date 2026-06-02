@@ -1,0 +1,59 @@
+"""Tests for the Lambda handler."""
+
+import json
+from unittest.mock import patch
+
+import pytest
+
+_SAMPLE_RESULT = {
+    "normalized_name": "wall-ceiling lamp",
+    "proposed_type_name": "wall-ceiling lamp",
+    "contract_axes": ["mount type", "IP rating", "light source type"],
+    "decision": "merge_with_existing",
+    "merge_target_type_id": "wall_ceiling_lamp",
+    "confidence": 0.88,
+    "reasons": ["Title explicitly names wall-ceiling lamp as the main product."],
+}
+
+
+@pytest.fixture(autouse=True)
+def _mock_pipeline():
+    """Replace run_pipeline so handler tests never hit Bedrock."""
+    with patch("src.handler.run_pipeline", return_value=_SAMPLE_RESULT):
+        yield
+
+
+def _invoke(body: dict) -> dict:
+    from src.handler import lambda_handler
+    return lambda_handler({"body": json.dumps(body)}, {})
+
+
+def test_valid_request_returns_200():
+    response = _invoke(
+        {"product_title": "LED wall-ceiling lamp 18W", "category": "Lighting"}
+    )
+    assert response["statusCode"] == 200
+    payload = json.loads(response["body"])
+    assert payload["decision"] == "merge_with_existing"
+
+
+def test_missing_product_title_returns_400():
+    response = _invoke({"category": "Lighting"})
+    assert response["statusCode"] == 400
+
+
+def test_invalid_json_body_returns_400():
+    from src.handler import lambda_handler
+    response = lambda_handler({"body": "not json"}, {})
+    assert response["statusCode"] == 400
+
+
+def test_non_object_json_body_returns_400():
+    from src.handler import lambda_handler
+    response = lambda_handler({"body": "[]"}, {})
+    assert response["statusCode"] == 400
+
+
+def test_non_string_category_returns_400():
+    response = _invoke({"product_title": "LED wall-ceiling lamp", "category": []})
+    assert response["statusCode"] == 400

@@ -1,0 +1,14 @@
+.git/
+.aws-sam/
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+tests/
+README.md
+PREREQUISITES.md
+TODO.md
+requirements-dev.txt
+.env
+.env.*
