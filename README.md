@@ -58,21 +58,79 @@ A static JSON file bundled with the Lambda:
 }
 ```
 
-## Deploy
+## Fresh AWS Account Quickstart
 
-Prerequisites: AWS CLI configured, SAM CLI installed, Bedrock model access enabled in your account.
+Target region: `eu-west-3` (Paris).
 
-```bash
-sam build && sam deploy
-```
-
-Default parameters are in `samconfig.toml`. To override the Anthropic Claude model:
+1. Secure the AWS account with MFA and use an IAM Identity Center/admin deployment identity instead of root access keys.
+2. Install AWS CLI v2 and AWS SAM CLI.
+3. Configure a deployment profile for `eu-west-3`:
 
 ```bash
-sam deploy --parameter-overrides BedrockModelId=anthropic.claude-3-haiku-20240307-v1:0
+aws configure sso --profile bedrock-reviewer
+aws sts get-caller-identity --profile bedrock-reviewer
 ```
 
-The stack creates a Lambda Function URL (auth: `AWS_IAM`), a CloudWatch Log Group (30-day retention), and two CloudWatch Alarms (errors and duration).
+4. In the Bedrock Console, enable Anthropic Claude Sonnet 4.6 model access. The default deployment invokes it from `eu-west-3` through the EU inference profile.
+5. Deploy with SAM:
+
+```bash
+sam build
+sam deploy --profile bedrock-reviewer
+```
+
+Default parameters are in `samconfig.toml`. The default Bedrock runtime model is the EU inference profile:
+
+```text
+eu.anthropic.claude-sonnet-4-6
+```
+
+The matching foundation model ID used for IAM scoping is:
+
+```text
+anthropic.claude-sonnet-4-6
+```
+
+To override the Bedrock model/profile pair:
+
+```bash
+sam deploy --profile bedrock-reviewer \
+  --parameter-overrides \
+  BedrockInferenceProfileId=eu.anthropic.claude-sonnet-4-6 \
+  BedrockFoundationModelId=anthropic.claude-sonnet-4-6
+```
+
+The stack creates a Lambda Function URL (auth: `AWS_IAM`), an IAM role that can invoke the Function URL, a CloudWatch Log Group (30-day retention), and two CloudWatch Alarms (errors and duration).
+
+By default, the Function URL invoker role can be assumed by principals in the deploying AWS account that have `sts:AssumeRole` permission. To restrict who can assume it, pass a specific principal ARN:
+
+```bash
+sam deploy --profile bedrock-reviewer \
+  --parameter-overrides FunctionUrlInvokerPrincipalArn=arn:aws:iam::123456789012:role/MyCallerRole
+```
+
+Request guardrails default to a 4 KB JSON body, 300 characters for `product_title`, and 200 characters for `category`. Override `MaxRequestBodyBytes`, `MaxProductTitleChars`, and `MaxCategoryChars` during deployment if needed.
+
+## Invoke The Live Function
+
+Because the Function URL uses `AWS_IAM`, plain `curl` will fail unless the request is signed with AWS SigV4 by a principal with `lambda:InvokeFunctionUrl` and `lambda:InvokeFunction` permission. After deployment, copy the `FunctionUrl` output and run:
+
+```bash
+python3 scripts/invoke_function_url.py \
+  https://example.lambda-url.eu-west-3.on.aws/ \
+  --profile bedrock-reviewer
+```
+
+To send your own request body:
+
+```bash
+python3 scripts/invoke_function_url.py \
+  https://example.lambda-url.eu-west-3.on.aws/ \
+  --profile bedrock-reviewer \
+  --payload-file request.json
+```
+
+Expected success is an HTTP `200` response with `normalized_name`, `decision`, `confidence`, and `contract_axes`. If the first Bedrock call returns `AccessDeniedException`, confirm Claude Sonnet 4.6 model access and inference-profile access in Bedrock, wait a few minutes, and retry.
 
 ## Local Tests
 

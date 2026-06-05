@@ -3,10 +3,40 @@ Transform: AWS::Serverless-2016-10-31
 Description: AWS Bedrock Product Type Reviewer
 
 Parameters:
-  BedrockModelId:
+  BedrockInferenceProfileId:
     Type: String
-    Default: anthropic.claude-3-haiku-20240307-v1:0
-    Description: Anthropic Claude Bedrock model ID to use with the Messages API.
+    Default: eu.anthropic.claude-sonnet-4-6
+    Description: Anthropic Claude Bedrock inference profile ID to use with the Messages API.
+  BedrockFoundationModelId:
+    Type: String
+    Default: anthropic.claude-sonnet-4-6
+    Description: Foundation model ID behind the configured inference profile.
+  MaxRequestBodyBytes:
+    Type: Number
+    Default: 4096
+    MinValue: 512
+    MaxValue: 16384
+    Description: Maximum accepted JSON request body size in bytes.
+  MaxProductTitleChars:
+    Type: Number
+    Default: 300
+    MinValue: 1
+    MaxValue: 1000
+    Description: Maximum accepted product_title length.
+  MaxCategoryChars:
+    Type: Number
+    Default: 200
+    MinValue: 0
+    MaxValue: 1000
+    Description: Maximum accepted category length.
+  FunctionUrlInvokerPrincipalArn:
+    Type: String
+    Default: ""
+    Description: Optional IAM principal ARN allowed to assume the Function URL invoker role. Defaults to this account root.
+
+Conditions:
+  HasCustomFunctionUrlInvokerPrincipal: !Not
+    - !Equals [!Ref FunctionUrlInvokerPrincipalArn, ""]
 
 Globals:
   Function:
@@ -16,14 +46,16 @@ Globals:
     Tracing: Active
     Environment:
       Variables:
-        AWS_REGION: !Ref AWS::Region
-        BEDROCK_MODEL_ID: !Ref BedrockModelId
+        BEDROCK_MODEL_ID: !Ref BedrockInferenceProfileId
+        MAX_REQUEST_BODY_BYTES: !Ref MaxRequestBodyBytes
+        MAX_PRODUCT_TITLE_CHARS: !Ref MaxProductTitleChars
+        MAX_CATEGORY_CHARS: !Ref MaxCategoryChars
 
 Resources:
   ReviewerFunction:
     Type: AWS::Serverless::Function
     Properties:
-      CodeUri: .
+      CodeUri: function
       Handler: src.handler.lambda_handler
       FunctionUrlConfig:
         AuthType: AWS_IAM
@@ -31,7 +63,51 @@ Resources:
         - Statement:
             - Effect: Allow
               Action: bedrock:InvokeModel
-              Resource: !Sub "arn:aws:bedrock:${AWS::Region}::foundation-model/${BedrockModelId}"
+              Resource: !Sub "arn:aws:bedrock:${AWS::Region}:${AWS::AccountId}:inference-profile/${BedrockInferenceProfileId}"
+            - Effect: Allow
+              Action: bedrock:InvokeModel
+              Resource:
+                - !Sub "arn:aws:bedrock:eu-central-1::foundation-model/${BedrockFoundationModelId}"
+                - !Sub "arn:aws:bedrock:eu-north-1::foundation-model/${BedrockFoundationModelId}"
+                - !Sub "arn:aws:bedrock:eu-south-1::foundation-model/${BedrockFoundationModelId}"
+                - !Sub "arn:aws:bedrock:eu-south-2::foundation-model/${BedrockFoundationModelId}"
+                - !Sub "arn:aws:bedrock:eu-west-1::foundation-model/${BedrockFoundationModelId}"
+                - !Sub "arn:aws:bedrock:eu-west-3::foundation-model/${BedrockFoundationModelId}"
+              Condition:
+                StringLike:
+                  "bedrock:InferenceProfileArn": !Sub "arn:aws:bedrock:${AWS::Region}:${AWS::AccountId}:inference-profile/${BedrockInferenceProfileId}"
+
+  ReviewerFunctionUrlInvokerRole:
+    Type: AWS::IAM::Role
+    Properties:
+      Description: Allows an authenticated caller to invoke the reviewer Lambda Function URL.
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              AWS: !If
+                - HasCustomFunctionUrlInvokerPrincipal
+                - !Ref FunctionUrlInvokerPrincipalArn
+                - !Sub "arn:aws:iam::${AWS::AccountId}:root"
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: InvokeReviewerFunctionUrl
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: lambda:InvokeFunctionUrl
+                Resource: !GetAtt ReviewerFunction.Arn
+                Condition:
+                  StringEquals:
+                    "lambda:FunctionUrlAuthType": AWS_IAM
+              - Effect: Allow
+                Action: lambda:InvokeFunction
+                Resource: !GetAtt ReviewerFunction.Arn
+                Condition:
+                  Bool:
+                    "lambda:InvokedViaFunctionUrl": "true"
 
   ReviewerFunctionLogGroup:
     Type: AWS::Logs::LogGroup
@@ -77,3 +153,6 @@ Outputs:
   FunctionUrl:
     Description: Public URL for the reviewer Lambda
     Value: !GetAtt ReviewerFunctionUrl.FunctionUrl
+  FunctionUrlInvokerRoleArn:
+    Description: IAM role ARN that can invoke the reviewer Function URL.
+    Value: !GetAtt ReviewerFunctionUrlInvokerRole.Arn

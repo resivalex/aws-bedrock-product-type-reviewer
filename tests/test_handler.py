@@ -42,6 +42,29 @@ def test_missing_product_title_returns_400():
     assert response["statusCode"] == 400
 
 
+def test_blank_product_title_returns_400():
+    response = _invoke({"product_title": "   ", "category": "Lighting"})
+    assert response["statusCode"] == 400
+
+
+def test_too_long_product_title_returns_413():
+    response = _invoke({"product_title": "x" * 301, "category": "Lighting"})
+    assert response["statusCode"] == 413
+
+
+def test_too_long_category_returns_413():
+    response = _invoke({"product_title": "LED lamp", "category": "x" * 201})
+    assert response["statusCode"] == 413
+
+
+def test_oversized_body_returns_413():
+    from src.handler import lambda_handler
+
+    body = json.dumps({"product_title": "LED lamp", "category": "x" * 5000})
+    response = lambda_handler({"body": body}, {})
+    assert response["statusCode"] == 413
+
+
 def test_invalid_json_body_returns_400():
     from src.handler import lambda_handler
     response = lambda_handler({"body": "not json"}, {})

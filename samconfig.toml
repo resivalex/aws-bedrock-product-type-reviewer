@@ -9,7 +9,7 @@ parallel = true
 
 [default.deploy.parameters]
 capabilities = "CAPABILITY_IAM"
-region = "us-east-1"
+region = "eu-west-3"
 s3_prefix = "bedrock-product-type-reviewer"
 confirm_changeset = true
 resolve_s3 = true

@@ -1,2 +1,2 @@
--r requirements.txt
+-r function/requirements.txt
 pytest>=9.0.0
