@@ -57,18 +57,22 @@ def main() -> int:
     args = parser.parse_args()
 
     try:
-        body = _request_body(args)
+        payload = _request_payload(args)
+        body = json.dumps(payload).encode("utf-8")
         status, response_body = _invoke(args, body)
     except (BotoCoreError, NoCredentialsError, ProfileNotFound, OSError, ValueError) as e:
         print(f"Invocation failed: {e}", file=sys.stderr)
         return 1
 
-    print(f"HTTP {status}")
+    _print_section("Request", leading=False)
+    print(json.dumps(payload, indent=2, ensure_ascii=False))
+
+    _print_section(f"Response HTTP {status}")
     _print_json_or_text(response_body)
     return 0 if 200 <= status < 300 else 1
 
 
-def _request_body(args: argparse.Namespace) -> bytes:
+def _request_payload(args: argparse.Namespace) -> dict:
     if args.payload_file:
         if args.payload_file == "-":
             payload = json.load(sys.stdin)
@@ -83,7 +87,7 @@ def _request_body(args: argparse.Namespace) -> bytes:
 
     if not isinstance(payload, dict):
         raise ValueError("request payload must be a JSON object")
-    return json.dumps(payload).encode("utf-8")
+    return payload
 
 
 def _invoke(args: argparse.Namespace, body: bytes) -> tuple[int, str]:
@@ -124,6 +128,13 @@ def _print_json_or_text(value: str) -> None:
         print(value)
         return
     print(json.dumps(parsed, indent=2, ensure_ascii=False))
+
+
+def _print_section(title: str, *, leading: bool = True) -> None:
+    if leading:
+        print()
+    print(title)
+    print("-" * len(title))
 
 
 if __name__ == "__main__":

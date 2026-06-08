@@ -25,6 +25,7 @@ _REQUIRED_TYPE_FIELDS = {
 
 _VALID_DECISIONS = {"merge_with_existing", "create_new_type"}
 _MAX_NORMALIZED_NAME_LENGTH = 120
+_MAX_TYPE_NAME_LENGTH = 120
 
 
 def run_pipeline(product_title: str, category: str, request_id: str = "") -> dict:
@@ -95,6 +96,7 @@ def _type(normalized_name: str, category: str, taxonomy: list) -> dict:
         raise BedrockResponseError("Model response must be a JSON object.")
 
     result.pop("normalized_name", None)
+    result = _clean_type_result(result)
     missing = _REQUIRED_TYPE_FIELDS - result.keys()
     if missing:
         raise BedrockResponseError(f"Model response missing fields: {missing}")
@@ -110,6 +112,8 @@ def _validate_type_result(result: dict, taxonomy: list) -> None:
 
     if not _is_non_empty_string(result["proposed_type_name"]):
         raise BedrockResponseError("proposed_type_name must be a non-empty string.")
+    if len(result["proposed_type_name"]) > _MAX_TYPE_NAME_LENGTH:
+        raise BedrockResponseError("proposed_type_name is too long.")
 
     if not _is_string_list(result["contract_axes"]):
         raise BedrockResponseError("contract_axes must be a list of strings.")
@@ -124,6 +128,8 @@ def _validate_type_result(result: dict, taxonomy: list) -> None:
 
     if not _is_string_list(result["reasons"]):
         raise BedrockResponseError("reasons must be a list of strings.")
+    if not result["reasons"]:
+        raise BedrockResponseError("reasons must contain at least one explanation.")
 
     merge_target = result["merge_target_type_id"]
     taxonomy_by_id = {
@@ -148,6 +154,22 @@ def _validate_type_result(result: dict, taxonomy: list) -> None:
         raise BedrockResponseError(
             "merge_target_type_id must be null when creating a new type."
         )
+
+
+def _clean_type_result(result: dict) -> dict:
+    cleaned = dict(result)
+
+    if isinstance(cleaned.get("proposed_type_name"), str):
+        cleaned["proposed_type_name"] = cleaned["proposed_type_name"].strip()
+
+    for field in ("contract_axes", "reasons"):
+        if isinstance(cleaned.get(field), list):
+            cleaned[field] = [
+                item.strip() if isinstance(item, str) else item
+                for item in cleaned[field]
+            ]
+
+    return cleaned
 
 
 def _is_non_empty_string(value) -> bool:

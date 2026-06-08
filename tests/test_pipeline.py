@@ -40,6 +40,28 @@ def test_type_happy_path():
     assert result["confidence"] == 0.95
 
 
+def test_type_trims_string_fields():
+    type_reply = dict(
+        _TYPE_REPLY_DICT,
+        proposed_type_name=" wall-ceiling lamp ",
+        contract_axes=[" mount type ", " IP rating ", " light source type "],
+        reasons=[" Exact match found in taxonomy. "],
+    )
+    with patch(
+        "src.pipeline.invoke_model",
+        side_effect=[_PARSE_REPLY, json.dumps(type_reply)],
+    ):
+        result = _run("Brilliant LED Wall Ceiling Lamp 2-pack")
+
+    assert result["proposed_type_name"] == "wall-ceiling lamp"
+    assert result["contract_axes"] == [
+        "mount type",
+        "IP rating",
+        "light source type",
+    ]
+    assert result["reasons"] == ["Exact match found in taxonomy."]
+
+
 def test_type_raises_on_non_json_reply():
     from src.bedrock_client import BedrockResponseError
     with patch(
@@ -119,6 +141,40 @@ def test_type_raises_on_empty_contract_axes():
     ):
         with pytest.raises(BedrockResponseError, match="at least one axis"):
             _run("Some lamp")
+
+
+def test_type_raises_on_empty_reasons():
+    from src.bedrock_client import BedrockResponseError
+    type_reply = dict(_TYPE_REPLY_DICT, reasons=[])
+    with patch(
+        "src.pipeline.invoke_model",
+        side_effect=[_PARSE_REPLY, json.dumps(type_reply)],
+    ):
+        with pytest.raises(BedrockResponseError, match="at least one explanation"):
+            _run("Some lamp")
+
+
+def test_bedrock_model_id_must_be_configured():
+    from src.bedrock_client import BedrockResponseError
+    import src.bedrock_client as bedrock_client
+
+    with patch.dict(os.environ, {}, clear=True):
+        with pytest.raises(BedrockResponseError, match="BEDROCK_MODEL_ID"):
+            bedrock_client.invoke_model("hi")
+
+
+def test_bedrock_text_blocks_are_joined():
+    import src.bedrock_client as bedrock_client
+
+    response = {
+        "body": MagicMock(
+            read=lambda: json.dumps(
+                {"content": [{"text": "hello"}, {"text": " world"}]}
+            ).encode()
+        )
+    }
+
+    assert bedrock_client._extract_text_response(response) == "hello world"
 
 
 def test_retry_on_throttling():

@@ -10,7 +10,11 @@ from botocore.exceptions import ClientError
 
 _client = None
 
-_RETRYABLE_ERRORS = ("ThrottlingException", "ServiceUnavailableException")
+_RETRYABLE_ERRORS = (
+    "ModelNotReadyException",
+    "ServiceUnavailableException",
+    "ThrottlingException",
+)
 
 
 class BedrockResponseError(Exception):
@@ -30,10 +34,15 @@ def _get_client():
 def invoke_model(prompt: str) -> str:
     """Send a prompt to the configured Bedrock model and return the text reply.
 
-    Returns the raw text content of the model's first response message.
+    Returns the concatenated text content from the model response.
     Retries up to 4 times with exponential back-off on throttling errors.
     """
-    model_id = os.environ["BEDROCK_MODEL_ID"]
+    model_id = os.environ.get("BEDROCK_MODEL_ID")
+    if not model_id:
+        raise BedrockResponseError(
+            "BEDROCK_MODEL_ID environment variable is not configured."
+        )
+
     body = json.dumps({
         "anthropic_version": "bedrock-2023-05-31",
         "max_tokens": 1024,
@@ -52,7 +61,7 @@ def invoke_model(prompt: str) -> str:
                 )
                 return _extract_text_response(response)
             except ClientError as e:
-                error_code = e.response["Error"]["Code"]
+                error_code = e.response.get("Error", {}).get("Code", "Unknown")
                 if error_code in _RETRYABLE_ERRORS and attempt < 4:
                     time.sleep(2 ** attempt)
                     continue
@@ -69,12 +78,16 @@ def _extract_text_response(response: dict) -> str:
         content = result["content"]
         if not isinstance(content, list) or not content:
             raise KeyError("content")
-        text = content[0]["text"]
+        text_parts = [
+            block["text"]
+            for block in content
+            if isinstance(block, dict) and isinstance(block.get("text"), str)
+        ]
     except (json.JSONDecodeError, KeyError, TypeError) as e:
         raise BedrockResponseError(
             "Bedrock returned an unexpected response shape."
         ) from e
 
-    if not isinstance(text, str):
-        raise BedrockResponseError("Bedrock response text must be a string.")
-    return text
+    if not text_parts:
+        raise BedrockResponseError("Bedrock response did not include text content.")
+    return "".join(text_parts)
