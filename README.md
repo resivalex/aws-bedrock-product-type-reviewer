@@ -132,6 +132,30 @@ python3 scripts/invoke_function_url.py \
 
 Expected success is an HTTP `200` response with `normalized_name`, `decision`, `confidence`, and `contract_axes`. If the first Bedrock call returns `AccessDeniedException`, confirm Claude Sonnet 4.6 model access and inference-profile access in Bedrock, wait a few minutes, and retry.
 
+## Make Commands
+
+Common local and AWS commands are available through `make`:
+
+```bash
+make sso-login
+make whoami
+make test
+make validate
+make build
+make deploy
+make outputs
+make function-url
+make invoke
+```
+
+The defaults are `PROFILE=bedrock-reviewer`, `REGION=eu-west-3`, and `STACK=bedrock-product-type-reviewer`. Override them when needed:
+
+```bash
+make invoke PROFILE=bedrock-reviewer REGION=eu-west-3
+make invoke URL=https://example.lambda-url.eu-west-3.on.aws/
+make invoke ARGS="--product-title 'desk lamp' --category 'Lighting > Table Lamps'"
+```
+
 ## Local Tests
 
 ```bash
